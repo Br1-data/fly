@@ -62,9 +62,64 @@ function siteDistance(sim, site) {
 }
 
 const upright = (sim) => sim.ship.forward(new V3()).dot(sim.ship.pos.clone().normalize());
+const toTarget = (sim) => sim.targetState().pos.clone().sub(sim.ship.pos);
+const portRange = (sim) => sim.info.port?.range ?? Infinity;
+const portClosing = (sim) => sim.info.port?.closing ?? 0;
+const portLateral = (sim) => (sim.info.port ? Math.hypot(sim.info.port.x, sim.info.port.y) : 0);
+
+/** Roll angle (degrees) accumulated while this objective is active, from the body roll rate. */
+function rollDone(sim, ctx) {
+  const d = ctx.data;
+  d.roll = (d.roll || 0) + ((sim.ship.omega.x * (ctx.elapsed - (d.rollT ?? ctx.elapsed))) * 180) / Math.PI;
+  d.rollT = ctx.elapsed;
+  return Math.abs(d.roll);
+}
 
 export const MISSIONS = [
   // ---------------------------------------------------------------- training
+  {
+    id: 'basics-attitude',
+    category: 'addestramento',
+    title: 'Ai comandi',
+    subtitle: 'Ruotare il veicolo: beccheggio, imbardata, rollio e SAS',
+    ship: 'pod',
+    difficulty: 1,
+    duration: '3 min',
+    briefing: 'Il Colibrì è fermo a 60 metri dalla Stazione Aurora, ma guarda dalla parte sbagliata. Ruota con W/S (beccheggio: muso su e giù) e A/D (imbardata: muso a sinistra e a destra) finché la stazione è davanti a te.\n\nNello spazio una rotazione, una volta iniziata, continua: per fermarla serve un impulso opposto. Il SAS (T) lo fa per te e poi tiene l’assetto. Prova il rollio con Q/E, poi lascia che il SAS punti la stazione da solo (tasto 8).',
+    setup: { ship: 'pod', start: { type: 'near', object: 'aurora', port: 'prua', distance: 60, attitude: 'antiTarget' }, target: 'aurora', objects: ['aurora'], assists: { sas: false } },
+    objectives: [
+      { text: 'Ruota (W/S · A/D) e porta la stazione davanti: entro 10°', check: (sim) => angleTo(sim, toTarget(sim)) < 10, hint: (sim) => `Stazione a ${angleTo(sim, toTarget(sim)).toFixed(0)}° dal muso` },
+      { text: 'Accendi il SAS (T) e ferma la rotazione', check: (sim) => sim.sas.on && sim.ship.omega.len() < 0.0087, hint: (sim) => `Rotazione ${(sim.ship.omega.len() * 57.3).toFixed(1)}°/s · SAS ${sim.sas.on ? 'attivo' : 'spento: premi T'}` },
+      { text: 'Rollio: gira di 90° attorno al muso con Q/E', check: (sim, ctx) => rollDone(sim, ctx) > 90, hint: (sim, ctx) => `Rollio ${Math.abs(ctx.data.roll || 0).toFixed(0)}° di 90°` },
+      { text: 'SAS verso il bersaglio (8): stazione entro 2° per 5 s', check: (sim, ctx) => hold(ctx, 'tgt', angleTo(sim, toTarget(sim)) < 2, 5), hint: (sim) => `Errore ${angleTo(sim, toTarget(sim)).toFixed(1)}° · tasto 8` },
+    ],
+    score: (sim, ctx) => ({ items: [
+      { label: 'Tempo', value: `${Math.round(ctx.elapsed)} s`, points: M.grade(ctx.elapsed, 60, 300, 350) },
+      { label: 'Monopropellente usato', value: `${Math.round(rcsUsed(sim) * 100)}%`, points: M.grade(rcsUsed(sim), 0.03, 0.3, 250) },
+    ] }),
+  },
+  {
+    id: 'basics-inertia',
+    category: 'addestramento',
+    title: 'Nessun attrito',
+    subtitle: 'Traslazione con gli RCS, inerzia e frenata',
+    ship: 'pod',
+    difficulty: 1,
+    duration: '5 min',
+    briefing: 'Il Colibrì guarda la porta di prua della Stazione Aurora, a 120 metri. I propulsori RCS spostano il veicolo senza ruotarlo: H in avanti, N indietro, J/L a sinistra e a destra, I/K su e giù.\n\nNon c’è aria a frenarti: dopo un impulso prosegui alla stessa velocità finché non ne dai uno opposto. Avvicinati a 1 m/s, lascia i comandi e guarda la velocità restare uguale. Frena con N, poi prova la scorciatoia: tenendo premuto F il computer annulla da solo la velocità relativa.',
+    setup: { ship: 'pod', start: { type: 'near', object: 'aurora', port: 'prua', distance: 120 }, target: { id: 'aurora', port: 'prua' }, objects: ['aurora'] },
+    objectives: [
+      { text: 'Avvicinati alla porta a 1 m/s (H)', check: (sim) => portClosing(sim) > 0.9, hint: (sim) => `Avvicinamento ${portClosing(sim).toFixed(2)} m/s` },
+      { text: 'Lascia i comandi: vai per inerzia fino a 60 m', check: (sim) => portRange(sim) < 60, hint: (sim) => `Distanza ${portRange(sim).toFixed(0)} m · ${portClosing(sim).toFixed(2)} m/s senza motori` },
+      { text: 'Frena con N: fermati (sotto 0,05 m/s) prima dei 20 m', check: (sim) => relSpeed(sim) < 0.05, hint: (sim) => `Distanza ${portRange(sim).toFixed(0)} m · velocità ${relSpeed(sim).toFixed(2)} m/s` },
+      { text: 'Spostati di lato di 5 m (J/L) e fermati tenendo F', check: (sim) => portLateral(sim) > 5 && relSpeed(sim) < 0.05, hint: (sim) => `Fuori asse ${portLateral(sim).toFixed(1)} m · velocità ${relSpeed(sim).toFixed(2)} m/s` },
+    ],
+    fail: (sim) => (portRange(sim) < 20 && !sim.docked ? 'Troppo vicino alla stazione: frena prima' : false),
+    score: (sim, ctx) => ({ items: [
+      { label: 'Tempo', value: `${Math.round(ctx.elapsed)} s`, points: M.grade(ctx.elapsed, 120, 480, 300) },
+      { label: 'Monopropellente usato', value: `${Math.round(rcsUsed(sim) * 100)}%`, points: M.grade(rcsUsed(sim), 0.05, 0.4, 300) },
+    ] }),
+  },
   {
     id: 'rcs-intro',
     category: 'addestramento',
@@ -163,6 +218,28 @@ export const MISSIONS = [
     ] }),
   },
   // ---------------------------------------------------------------- Earth orbit
+  {
+    id: 'basics-orbit',
+    category: 'orbita',
+    title: 'Prograde e retrograde',
+    subtitle: 'Come un’accensione cambia l’orbita',
+    ship: 'capsule',
+    difficulty: 2,
+    duration: '5 min',
+    briefing: 'La Rondine è in orbita circolare a 300 km: cadi di continuo verso la Terra, ma vai così veloce (7,7 km/s) che la superficie si curva sotto di te prima che tu la raggiunga.\n\nAccelerare nella direzione del moto (prograde) alza il lato opposto dell’orbita, l’apoasse; frenare (retrograde) lo abbassa. Punta prograde con il SAS (tasto 2), accendi con Z e spegni con X quando l’apoasse supera 350 km: la mappa orbitale (M) mostra l’orbita che cambia. Poi girati retrograde (tasto 3) e riporta l’apoasse sotto 310 km.',
+    setup: { ship: 'capsule', start: { type: 'orbit', body: 'earth', altitude: 300e3, inclination: 6, attitude: 'normal' }, objects: ['aurora'] },
+    objectives: [
+      { text: 'SAS prograde (2): punta nella direzione del moto per 3 s', check: (sim, ctx) => hold(ctx, 'pro', angleTo(sim, sim.ship.vel) < 3, 3), hint: (sim) => `Errore ${angleTo(sim, sim.ship.vel).toFixed(1)}° · tasto 2` },
+      { text: 'Accendi (Z) fino a un apoasse oltre 350 km, poi spegni (X)', check: (sim) => sim.info.ap > 350e3 && !sim.ship.engineOn, hint: (sim) => `Apoasse ${(sim.info.ap / 1000).toFixed(0)} km · periasse ${(sim.info.pe / 1000).toFixed(0)} km` },
+      { text: 'SAS retrograde (3): punta contro il moto per 3 s', check: (sim, ctx) => hold(ctx, 'retro', angleTo(sim, sim.ship.vel.clone().scale(-1)) < 3, 3), hint: (sim) => `Errore ${angleTo(sim, sim.ship.vel.clone().scale(-1)).toFixed(1)}° · tasto 3` },
+      { text: 'Accendi e riporta l’apoasse sotto 310 km', check: (sim) => sim.info.ap < 310e3 && !sim.ship.engineOn, hint: (sim) => `Apoasse ${(sim.info.ap / 1000).toFixed(0)} km · periasse ${(sim.info.pe / 1000).toFixed(0)} km` },
+    ],
+    fail: (sim) => (sim.info.pe < 200e3 ? 'Periasse troppo basso: hai frenato troppo a lungo' : false),
+    score: (sim, ctx) => ({ items: [
+      { label: 'Eccentricità finale', value: sim.info.el.e.toFixed(4), points: M.grade(sim.info.el.e, 0.0005, 0.004, 300) },
+      { label: 'Tempo', value: `${Math.round(ctx.elapsed)} s`, points: M.grade(ctx.elapsed, 120, 600, 300) },
+    ] }),
+  },
   {
     id: 'raise-orbit',
     category: 'orbita',
@@ -276,6 +353,33 @@ export const MISSIONS = [
     },
   },
   // ---------------------------------------------------------------- Moon
+  {
+    id: 'basics-hover',
+    category: 'luna',
+    title: 'Volo stazionario',
+    subtitle: 'Manetta e controllo della velocità verticale sopra la Luna',
+    ship: 'lander',
+    difficulty: 2,
+    duration: '4 min',
+    briefing: 'Il Grillo è sospeso a 150 metri sopra la Base Tranquillitatis, sorretto dal motore di discesa. Il controllo della velocità verticale (V) è già attivo: la manetta non comanda la spinta ma la velocità di salita. A metà corsa il modulo resta fermo in quota; con = sale, con - scende.\n\nSali sopra i 200 m, resta fermo in volo stazionario per qualche secondo, poi scendi piano e tocca il suolo a meno di 1,5 m/s.',
+    setup: { ship: 'lander', date: '2031-05-24T12:00:00Z', start: { type: 'hover', site: 'tranquillitatis', altitude: 150 }, objects: ['selene'] },
+    init(sim) {
+      sim.command('vsHold', true);
+    },
+    objectives: [
+      { text: 'Sali sopra i 200 m: manetta oltre metà (=)', check: (sim) => sim.ship.agl > 200, hint: (sim) => `Quota ${Math.round(sim.ship.agl)} m · verticale ${sim.info.vs.toFixed(1)} m/s` },
+      { text: 'Stazionario tra 180 e 230 m per 8 s: manetta a metà', check: (sim, ctx) => hold(ctx, 'hover', sim.ship.agl > 180 && sim.ship.agl < 230 && Math.abs(sim.info.vs) < 1.5, 8), hint: (sim) => `Quota ${Math.round(sim.ship.agl)} m · verticale ${sim.info.vs.toFixed(1)} m/s` },
+      { text: 'Scendi (-) e atterra a meno di 1,5 m/s', check: (sim) => sim.ship.landed && upright(sim) > 0.9, hint: (sim) => `Quota ${Math.round(sim.ship.agl)} m · verticale ${sim.info.vs.toFixed(1)} m/s` },
+    ],
+    fail: (sim) => (sim.ship.landed && upright(sim) < 0.7 ? 'Il modulo si è ribaltato' : false),
+    score: (sim, ctx) => {
+      const td = ctx.events.find((e) => e.type === 'touchdown')?.speed ?? 2;
+      return { items: [
+        { label: 'Velocità di contatto', value: `${td.toFixed(2)} m/s`, points: M.grade(td, 0.5, 2, 350) },
+        { label: 'Tempo', value: `${Math.round(ctx.elapsed)} s`, points: M.grade(ctx.elapsed, 90, 400, 250) },
+      ] };
+    },
+  },
   {
     id: 'moon-landing',
     category: 'luna',
@@ -431,6 +535,10 @@ export const MISSIONS = [
 // Commands to use in each mission, shown in the briefing and in the in-flight "Comandi"
 // panel (F8): [keys, what they do here].
 const MISSION_CONTROLS = {
+  'basics-attitude': [['W/S · A/D', 'Beccheggio e imbardata: porta la stazione davanti'], ['T', 'SAS: ferma la rotazione e tiene l’assetto'], ['Q / E', 'Rollio attorno al muso'], ['8', 'TGT: il SAS punta la stazione da solo']],
+  'basics-inertia': [['H / N', 'Avanti / indietro con gli RCS'], ['J/L · I/K', 'Sinistra e destra · su e giù'], ['F (tieni premuto)', 'Annulla la velocità relativa alla stazione'], ['C', 'Cambia vista per vedere la distanza']],
+  'basics-orbit': [['2 · 3', 'SAS prograde · retrograde'], ['Z · X', 'Manetta al massimo · motore spento'], ['M', 'MAPPA: guarda apoasse e periasse cambiare'], ['= / -', 'Più o meno spinta per le correzioni fini']],
+  'basics-hover': [['V', 'Controllo velocità verticale (già attivo)'], ['= / -', 'Manetta: sali o scendi; a metà resti fermo'], ['Maiusc+6', 'VERT: SAS sulla verticale locale'], ['C', 'Vista esterna per giudicare la quota']],
   'rcs-intro': [['I/K · J/L · H/N', 'Traslazione RCS verso gli anelli: piccoli impulsi'], ['F (tieni premuto)', 'Annulla la velocità relativa alla stazione'], ['Y', 'Assistenza al volo: mantiene ferma la velocità relativa'], ['C', 'Cambia vista per vedere meglio gli anelli']],
   stabilize: [['T', 'Accende il SAS (pulsante SAS)'], ['1', 'STAB: ferma la rotazione'], ['2', 'PRO: punta prograde'], ['8', 'TGT: punta la stazione']],
   'dock-basic': [['Maiusc+8', 'PORTA: allinea alla porta di prua'], ['H / N', 'Avanti / indietro verso la porta (max 0,3 m/s)'], ['I/K · J/L', 'Centra la croce nel riquadro di attracco'], ['F (tieni premuto)', 'Annulla la velocità relativa se vai troppo veloce']],

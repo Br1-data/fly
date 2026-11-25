@@ -73,7 +73,7 @@ export class CrashScreen extends Overlay {
 }
 
 export class DebriefScreen extends Overlay {
-  constructor(root, { mission, debrief, retry, missions, cont }) {
+  constructor(root, { mission, debrief, retry, missions, missionsLabel = '🎯  Missioni', next, learned, note, cont }) {
     const d = debrief;
     const rows = (d.breakdown || []).map((b) => h('tr', h('td', b.label), h('td', b.value ?? ''), h('td.pts', b.points !== undefined ? (b.points > 0 ? '+' : '') + b.points : '')));
     super(
@@ -85,7 +85,9 @@ export class DebriefScreen extends Overlay {
         d.text ? h('p', d.text) : null,
         h('div.score', h('b', num(d.score || 0)), h('small', d.maxScore ? ` / ${num(d.maxScore)} punti` : ' punti')),
         rows.length ? h('table.breakdown', rows) : null,
-        h('div.dialog-actions', button('↺  Riprova', retry, 'primary'), button('🎯  Missioni', missions), cont ? button('Continua il volo', cont, 'ghost') : null),
+        learned?.length ? h('div.debrief-learned', h('b', 'Hai imparato'), h('ul', learned.map((s) => h('li', s)))) : null,
+        note ? h('p.debrief-note', note) : null,
+        h('div.dialog-actions', next ? button('Prossima lezione ▶', next, 'primary') : null, button('↺  Riprova', retry, next ? '' : 'primary'), button(missionsLabel, missions), cont ? button('Continua il volo', cont, 'ghost') : null),
       ),
     );
   }

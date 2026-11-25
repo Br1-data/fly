@@ -68,20 +68,30 @@ export class MissionsScreen {
       this.brief.appendChild(h('p.muted', 'Nessuna missione disponibile.'));
       return;
     }
-    const r = this.results[m.id];
-    const def = getShip(m.ship);
-    const paras = String(m.briefing || '').split(/\n\s*\n/);
-    this.brief.appendChild(
-      h(
-        'div.brief-inner',
-        h('h2', m.title),
-        h('div.brief-meta', h('span', `🚀 ${def.name}`), h('span', `⏱ ${m.duration || '—'}`), h('span', `Difficoltà ${'★'.repeat(m.difficulty || 1)}`)),
-        r ? h('div.brief-best', 'Miglior risultato: ', stars(r.stars || 0), ` ${r.best ?? r.score ?? 0} punti`) : null,
-        h('div.brief-text', paras.map((p) => h('p', p.trim()))),
-        m.objectivesPreview ? h('ul.brief-objectives', m.objectivesPreview.map((o) => h('li', o))) : null,
-        m.controls?.length ? h('div.brief-controls', h('h3', 'Comandi utili'), h('ul', m.controls.map((c) => h('li', h('kbd', c.keys), ' ', c.text))), h('p.muted', 'In volo li ritrovi con F8 o con il pulsante ⓘ COMANDI, insieme alla spiegazione di tutti i pulsanti della schermata.')) : null,
-        h('div.brief-actions', button('Inizia la missione 🚀', () => this.start(m), 'primary big')),
-      ),
-    );
+    this.brief.appendChild(missionBrief(m, this.results[m.id], { start: this.start, listen: () => this.app.instructor?.(m.briefing) }));
   }
+
+  destroy() {
+    this.app.audio?.speech.stop();
+  }
+}
+
+/**
+ * Briefing of a mission: title, vehicle, best result, text, commands and the buttons.
+ * `intro` goes above the text; without `start` the mission cannot be started.
+ */
+export function missionBrief(m, r, { start, listen, intro = null, startLabel = 'Inizia la missione 🚀' } = {}) {
+  const def = getShip(m.ship);
+  const paras = String(m.briefing || '').split(/\n\s*\n/);
+  return h(
+    'div.brief-inner',
+    h('h2', m.title),
+    h('div.brief-meta', h('span', `🚀 ${def.name}`), h('span', `⏱ ${m.duration || '—'}`), h('span', `Difficoltà ${'★'.repeat(m.difficulty || 1)}`)),
+    r ? h('div.brief-best', 'Miglior risultato: ', stars(r.stars || 0), ` ${r.best ?? r.score ?? 0} punti`) : null,
+    intro,
+    h('div.brief-text', paras.map((p) => h('p', p.trim()))),
+    m.objectivesPreview ? h('ul.brief-objectives', m.objectivesPreview.map((o) => h('li', o))) : null,
+    m.controls?.length ? h('div.brief-controls', h('h3', 'Comandi utili'), h('ul', m.controls.map((c) => h('li', h('kbd', c.keys), ' ', c.text))), h('p.muted', 'In volo li ritrovi con F8 o con il pulsante ⓘ COMANDI, insieme alla spiegazione di tutti i pulsanti della schermata.')) : null,
+    h('div.brief-actions', start ? button(startLabel, () => start(m), 'primary big') : null, listen ? button('🔊 Ascolta', listen, 'ghost') : null),
+  );
 }

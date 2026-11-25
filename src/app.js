@@ -9,6 +9,9 @@ import { LoadingScreen } from './ui/loading.js';
 import { MainMenu, CreditsScreen } from './ui/menu.js';
 import { FreeFlightScreen } from './ui/freeflight.js';
 import { MissionsScreen } from './ui/missions-screen.js';
+import { StoryScreen } from './ui/story-screen.js';
+import { lessonOf, nextLesson, EPILOGUE } from './missions/story.js';
+import { spokenPhrase } from './audio/speech.js';
 import { SettingsScreen } from './ui/settings.js';
 import { ControlsScreen } from './ui/controls.js';
 import { FlightUI } from './ui/flight-ui.js';
@@ -122,6 +125,7 @@ export class App {
     this.audio.setMuted(true);
     this.ui.hide();
     this._showScreen(new MainMenu(this, {
+      story: () => this.showStory(),
       freeflight: () => this.showFreeFlight(),
       missions: () => this.showMissions(),
       controls: () => this.showControls(() => this.showMainMenu()),
@@ -138,6 +142,21 @@ export class App {
 
   showMissions() {
     this._showScreen(new MissionsScreen(this, { back: () => this.showMainMenu(), start: (m) => this.startFlight(m.setup, m) }));
+  }
+
+  showStory() {
+    this._showScreen(new StoryScreen(this, { back: () => this.showMainMenu(), start: (m) => this.startFlight(m.setup, m, true) }));
+  }
+
+  /**
+   * The instructor's voice: briefings, objectives and debriefs. Speaks on menus and
+   * overlays too (where the sound effects are muted), unless sound or voice is off.
+   */
+  instructor(text, interrupt = true) {
+    const speech = this.audio?.speech;
+    if (!speech || !text || this.settings.muted || !(this.settings.volume > 0)) return;
+    if (interrupt) speech.stop();
+    speech.say(spokenPhrase(text));
   }
 
   showSettings(back) {
@@ -159,8 +178,9 @@ export class App {
   }
 
   // ------------------------------------------------------------------ flight lifecycle
-  async startFlight(opts, mission) {
+  async startFlight(opts, mission, story = false) {
     const { deps } = this;
+    this.storyMode = !!(mission && story);
     this._clearTimers();
     this.touchControls.reset();
     this._closeOverlay();
@@ -200,11 +220,16 @@ export class App {
     this.audio.setMuted(this.settings.muted);
     this.lastTime = performance.now();
     if (!mission) sim.message(`${def.name} · ${sim.body.name}`, 'info', 4);
+    else {
+      const lesson = this.storyMode ? lessonOf(mission.id) : null;
+      this._spokenObjective = 0;
+      this.instructor(`${lesson ? `Lezione ${lesson.index + 1}` : 'Missione'}: ${mission.title}. Primo obiettivo: ${this.runner.objectives[0]?.text || ''}.`);
+    }
     saveSettings(this.settings);
   }
 
   restartFlight() {
-    if (this.flightOpts) return this.startFlight(this.flightOpts, this.mission);
+    if (this.flightOpts) return this.startFlight(this.flightOpts, this.mission, this.storyMode);
   }
 
   _endFlight() {
@@ -411,6 +436,7 @@ export class App {
     if (this.state !== 'flight') return;
     if (this.runner?.debrief) return this._showDebrief();
     this._openOverlay(new CrashScreen(this.roots.overlay, { reason, retry: () => this.restartFlight(), menu: () => this.showMainMenu() }));
+    this.instructor(`Veicolo perduto. ${reason || ''}`);
   }
 
   _showDebrief() {
@@ -422,6 +448,10 @@ export class App {
     } catch (e) {
       console.warn(e);
     }
+    const lesson = this.storyMode ? lessonOf(this.mission.id) : null;
+    const next = lesson && d.success ? nextLesson(this.mission.id) : null;
+    const learned = lesson && d.success ? lesson.learn : null;
+    const note = lesson && d.success && !next ? EPILOGUE : '';
     this.togglePause(true);
     this._openOverlay(new DebriefScreen(this.roots.overlay, {
       mission: this.mission,
@@ -429,13 +459,22 @@ export class App {
       retry: () => this.restartFlight(),
       missions: () => {
         this.showMainMenu();
-        this.showMissions();
+        if (lesson) this.showStory();
+        else this.showMissions();
       },
+      missionsLabel: lesson ? '📖  Storia' : '🎯  Missioni',
+      next: next ? () => this.startFlight(next.mission.setup, next.mission, true) : null,
+      learned,
+      note,
       cont: d.success ? () => {
         this._closeOverlay();
         this.togglePause(false);
       } : null,
     }));
+    const starsWords = ['', 'una stella', 'due stelle', 'tre stelle'][d.stars] || '';
+    this.instructor(d.success
+      ? `${lesson ? 'Lezione completata' : 'Missione completata'}: ${d.score} punti, ${starsWords}. ${learned ? `Hai imparato: ${learned.join(', ')}. ` : ''}${next ? `Prossima lezione: ${next.mission.title}.` : note}`
+      : `${lesson ? 'Lezione non superata' : 'Missione fallita'}. ${String(d.text || '').replace(/\.$/, '')}. Riprova, ce la puoi fare.`);
   }
 
   // ------------------------------------------------------------------ main loop
@@ -478,6 +517,11 @@ export class App {
     if (!(this.overlay && !this.overlay.live)) sim.update(dt);
     if (this.runner && !sim.paused) {
       this.runner.update(dt * sim.timeWarp);
+      const r = this.runner;
+      if (r.status === 'running' && r.index !== this._spokenObjective) {
+        this._spokenObjective = r.index;
+        this.instructor(`Bene. Prossimo obiettivo: ${r.objectives[r.index]?.text || ''}.`);
+      }
       this.renderer.setMarkers(this.runner.getMarkers());
       if (this.runner.status !== 'running' && !this.debriefShown && !this._debriefTimer) {
         this._debriefTimer = setTimeout(() => {

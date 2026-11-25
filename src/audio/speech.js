@@ -44,6 +44,30 @@ export function calloutPhrase(value) {
   return words[n] || String(n);
 }
 
+const SINGULAR = { metri: 'metro', chilometri: 'chilometro', secondi: 'secondo', gradi: 'grado' };
+
+/** Interface text read aloud: key hints in brackets dropped, symbols and units in words. */
+export function spokenPhrase(text) {
+  return String(text)
+    .replace(/\s*\([^)]*\)/g, '')
+    .replace(/\b([A-Z])\/([A-Z])\b/g, '$1 o $2')
+    .replace(/(\d)\s*km\/s\b/g, '$1 chilometri al secondo')
+    .replace(/(\d)\s*m\/s\b/g, '$1 metri al secondo')
+    .replace(/(\d)\s*°\/s/g, '$1 gradi al secondo')
+    .replace(/(\d)\s*°/g, '$1 gradi')
+    .replace(/(\d)\s*km\b/g, '$1 chilometri')
+    .replace(/(\d)\s*m\b/g, '$1 metri')
+    .replace(/(\d)\s*s\b/g, '$1 secondi')
+    .replace(/(\d)\s*K\b/g, '$1 kelvin')
+    .replace(/(^|[^\d,])1 (metri|chilometri|secondi|gradi)\b/g, (_, pre, unit) => `${pre}un ${SINGULAR[unit]}`)
+    .replace(/Δv/g, 'delta v')
+    .replace(/\+/g, ' più ')
+    .replace(/\s*·\s*/g, ', ')
+    .replace(/[«»]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /** Splits a broadcast into sentences short enough to be spoken reliably. */
 export function sentences(text) {
   return String(text).split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);

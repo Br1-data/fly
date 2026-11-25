@@ -52,7 +52,8 @@ export async function loadPlanetDataNode(dir) {
   const fs = await import('node:fs');
   const path = await import('node:path');
   const zlib = await import('node:zlib');
-  const folder = dir || path.join(path.dirname(new URL(import.meta.url).pathname), '../../assets/planets');
+  const { fileURLToPath } = await import('node:url');
+  const folder = dir || path.join(path.dirname(fileURLToPath(import.meta.url)), '../../assets/planets');
   const manifest = JSON.parse(fs.readFileSync(path.join(folder, 'planets.json'), 'utf8'));
   const maps = {};
   for (const [id, info] of Object.entries(manifest)) {

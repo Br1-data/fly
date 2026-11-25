@@ -684,7 +684,24 @@ ul.specs li {
 .brief-controls p { margin: 8px 0 0; font-size: 12px; }
 .brief-actions {
   margin-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
+
+/* story mode */
+.mission-card.locked { opacity: 0.5; }
+.story-chapter { font-size: 12px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--accent-2); font-weight: 600; margin-bottom: 6px; }
+.story-quote { margin: 10px 0 14px; padding: 10px 14px; border-left: 3px solid var(--amber); background: rgba(255, 191, 63, 0.07); border-radius: 0 10px 10px 0; }
+.story-quote p { margin: 0 0 4px; font-style: italic; line-height: 1.55; }
+.story-quote cite { color: var(--amber); font-size: 13px; font-style: normal; }
+.story-learn h3 { margin: 0 0 4px; font-size: 14px; }
+.story-learn ul, .debrief-learned ul { margin: 0 0 12px; padding-left: 20px; line-height: 1.5; }
+.story-locked { color: var(--warn); font-weight: 600; }
+.story-epilogue { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--amber); background: rgba(255, 191, 63, 0.08); }
+.story-epilogue p { margin: 6px 0 0; line-height: 1.5; color: #d6e2ef; }
+.debrief-learned { margin-top: 12px; text-align: left; }
+.debrief-note { color: #ffe08a; line-height: 1.5; }
 
 /* settings & controls */
 .settings-grid {

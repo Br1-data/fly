@@ -155,6 +155,11 @@ ground and on a sky shell. Cloud and Milky Way cube maps are baked once (`bakeCu
 * Missions: `{id, category, title, subtitle, ship, difficulty, duration, briefing, setup, objectives[{text,
   check(sim, ctx), hint?}], fail?, markers?, score?}`. `MissionRunner` runs them in sequence and builds
   the debrief (400 base points + score items, up to 1000; stars at 700 and 880).
+* Story (`story.js`, `ui/story-screen.js`): the Accademia Aurora course, `CHAPTERS` of lessons that
+  reference every mission by id, each with the instructor's words (`story`) and the skills it adds
+  (`learn`). A lesson unlocks when all the previous ones are completed (`frontier`, `isUnlocked`); the
+  debrief offers the next one. `App.instructor(text)` speaks lesson texts, each new objective and the
+  debrief through the same `Speech` as the callouts, after `spokenPhrase` (keys dropped, units in words).
 
 ## Tests
 

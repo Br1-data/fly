@@ -80,6 +80,47 @@ test('mission runner: a crash fails the mission', async () => {
   assert.equal(r.debrief.text, 'Impatto');
 });
 
+test('story: every mission once, in chapters, unlocked in order', async () => {
+  const { CHAPTERS, LESSONS, frontier, isUnlocked, nextLesson } = await import('../src/missions/story.js');
+  assert.deepEqual(LESSONS.map((l) => l.id).sort(), MISSIONS.map((m) => m.id).sort(), 'the course covers every mission exactly once');
+  for (const c of CHAPTERS) assert.ok(c.title && c.intro && c.lessons.length, c.id);
+  for (const l of LESSONS) assert.ok(l.mission && l.story && l.learn.length, l.id);
+  assert.deepEqual(LESSONS.filter((l) => isUnlocked(l, {})).map((l) => l.id), [LESSONS[0].id]);
+  const ok = { success: true, score: 800, stars: 2 };
+  const results = { [LESSONS[0].id]: ok, [LESSONS[1].id]: ok, [LESSONS[5].id]: ok };
+  assert.equal(frontier(results), 2);
+  assert.deepEqual(LESSONS.filter((l) => isUnlocked(l, results)).map((l) => l.index), [0, 1, 2, 5]);
+  assert.equal(nextLesson(LESSONS[0].id), LESSONS[1]);
+  assert.equal(nextLesson(LESSONS.at(-1).id), null);
+  assert.equal(frontier(Object.fromEntries(LESSONS.map((l) => [l.id, ok]))), LESSONS.length);
+});
+
+test('instructor voice: keys dropped, units spoken in words', async () => {
+  const { spokenPhrase } = await import('../src/audio/speech.js');
+  assert.equal(spokenPhrase('Avvicinati alla porta a 1 m/s (H)'), 'Avvicinati alla porta a un metro al secondo');
+  assert.equal(spokenPhrase('Rollio: gira di 90° attorno al muso con Q/E'), 'Rollio: gira di 90 gradi attorno al muso con Q o E');
+  assert.equal(spokenPhrase('Stazionario tra 180 e 230 m per 8 s · Maiusc+6'), 'Stazionario tra 180 e 230 metri per 8 secondi, Maiusc più 6');
+  assert.equal(spokenPhrase('Fermati (sotto 0,05 m/s) prima dei 20 m'), 'Fermati prima dei 20 metri');
+  assert.equal(spokenPhrase('Apoasse oltre 350 km · 11 km/s, Δv'), 'Apoasse oltre 350 chilometri, 11 chilometri al secondo, delta v');
+});
+
+test('hover lesson: climb, hold and land with the vertical speed hold', async () => {
+  const m = MISSIONS.find((x) => x.id === 'basics-hover');
+  const sim = await newSim(m.setup);
+  const r = new MissionRunner(m, sim);
+  r.start();
+  // Climb, hover, descend at ≈ 2.4 m/s and at ≈ 0.7 m/s for the last 30 m.
+  const lever = (s) => [0.8, 0.5, s.ship.agl > 30 ? 0.4 : 0.47][r.index] ?? 0.5;
+  run(sim, 240, 1 / 30, (s, ev) => {
+    s.pilot.throttle = lever(s);
+    for (const e of ev.splice(0)) r.handleEvent(e);
+    r.update(1 / 30);
+    return r.status !== 'running';
+  });
+  assert.equal(r.status, 'success', r.debrief?.text || r.objectives.map((o) => o.state).join(','));
+  assert.ok(r.debrief.score >= 700, `score ${r.debrief.score}`);
+});
+
 test('every free-flight start works with every vehicle offered for it', async () => {
   for (const s of STARTS) {
     assert.ok(s.label && s.desc && s.ships.length, s.id);

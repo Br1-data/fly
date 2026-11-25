@@ -13,7 +13,8 @@ export class MainMenu {
         h('div.brand.big', h('span.brand-mark', '🚀'), h('span.brand-name', 'CIELI APERTI'), h('span.brand-sub', 'Space Edition')),
         h(
           'nav.menu-list',
-          item('🛰', 'Volo libero', 'Veicolo, punto di partenza e data: Terra, Luna, Marte', actions.freeflight, 'primary'),
+          item('📖', 'Storia', 'Accademia Aurora: dalle basi del volo fino a Marte, con l’istruttore', actions.story, 'primary'),
+          item('🛰', 'Volo libero', 'Veicolo, punto di partenza e data: Terra, Luna, Marte', actions.freeflight),
           item('🎯', 'Missioni', `${n} missioni: attracco, lancio, rientro, Luna e Marte`, actions.missions),
           item('🕹', 'Comandi', 'Tastiera, gamepad, joystick e touch', actions.controls),
           item('?', 'Aiuto e glossario', 'Guida al volo spaziale e termini · F12', actions.help),
