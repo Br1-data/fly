@@ -150,7 +150,7 @@ export const MISSIONS = [
     ship: 'capsule',
     difficulty: 1,
     duration: '3 min',
-    briefing: 'Un guasto ha lasciato la Rondine in rotazione su tre assi. Attiva il SAS (T) in modo STAB per fermarla: giroscopi e RCS lavorano insieme.\n\nPoi orientati in direzione prograde (tasto 2) e infine punta la stazione Aurora (tasto 8). Sulla sfera di assetto il simbolo giallo con tre trattini è il prograde, quello viola il bersaglio.',
+    briefing: 'Un guasto ha lasciato la Rondine in rotazione su tre assi. Attiva il SAS (T) in modo STAB per fermarla: giroscopi e RCS lavorano insieme.\n\nPoi orientati in direzione prograde (tasto 2) e infine punta la stazione Aurora (tasto 8). Sulla sfera di assetto il simbolo giallo con tre trattini è il prograde, quello magenta il bersaglio.',
     setup: { ship: 'capsule', start: { type: 'offset', object: 'aurora', lvlh: [-2500, 0, 0], attitude: 'radialOut' }, target: 'aurora', objects: ['aurora'], assists: { sas: false }, tumble: true },
     init(sim) {
       sim.ship.omega.set(0.12, -0.18, 0.15);

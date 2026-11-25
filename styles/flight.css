@@ -175,6 +175,8 @@
 .fu-obj li.done { color: var(--ok); text-decoration: line-through; }
 .fu-obj li.failed { color: var(--alert); }
 .fu-hint { color: #bfe4ff; font-size: 12px; }
+.fu-how { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(140, 180, 230, 0.2); color: var(--text); line-height: 1.4; }
+.fu-mission:has(.fu-how) { width: 300px; max-height: 45vh; overflow: auto; }
 .fu-nav {
   position: absolute;
   right: calc(8px + env(safe-area-inset-right));

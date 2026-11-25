@@ -84,7 +84,12 @@ test('story: every mission once, in chapters, unlocked in order', async () => {
   const { CHAPTERS, LESSONS, frontier, isUnlocked, nextLesson } = await import('../src/missions/story.js');
   assert.deepEqual(LESSONS.map((l) => l.id).sort(), MISSIONS.map((m) => m.id).sort(), 'the course covers every mission exactly once');
   for (const c of CHAPTERS) assert.ok(c.title && c.intro && c.lessons.length, c.id);
-  for (const l of LESSONS) assert.ok(l.mission && l.story && l.learn.length, l.id);
+  for (const l of LESSONS) {
+    assert.ok(l.mission && l.story && l.learn.length, l.id);
+    assert.ok(l.theory.length >= 2 && l.theory.every(([term, text]) => term && text.length > 60), `${l.id}: theory`);
+    assert.equal(l.steps.length, l.mission.objectives.length, `${l.id}: one step per objective`);
+    assert.ok(l.steps.every((s) => s.length > 60), `${l.id}: steps`);
+  }
   assert.deepEqual(LESSONS.filter((l) => isUnlocked(l, {})).map((l) => l.id), [LESSONS[0].id]);
   const ok = { success: true, score: 800, stars: 2 };
   const results = { [LESSONS[0].id]: ok, [LESSONS[1].id]: ok, [LESSONS[5].id]: ok };

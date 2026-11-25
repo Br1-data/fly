@@ -2,7 +2,7 @@
 // previous lesson is completed; the instructor reads each lesson aloud.
 import { h, button, clear, stars } from './dom.js';
 import { getShip } from '../sim/ships.js';
-import { LESSONS, EPILOGUE, INSTRUCTOR, frontier, isUnlocked } from '../missions/story.js';
+import { LESSONS, EPILOGUE, INSTRUCTOR, frontier, isUnlocked, theoryText } from '../missions/story.js';
 import { missionBrief } from './missions-screen.js';
 
 export class StoryScreen {
@@ -34,12 +34,14 @@ export class StoryScreen {
   /** The instructor's words for the selected lesson (and the chapter, on its first lesson). */
   words(l) {
     if (this.finished && l.index === LESSONS.length - 1) return EPILOGUE;
-    return `${l.chapter.lessons[0].id === l.id ? `Capitolo ${l.chapterIndex + 1}: ${l.chapter.title}. ${l.chapter.intro} ` : ''}${l.story}`;
+    return `${l.chapter.lessons[0].id === l.id ? `Capitolo ${l.chapterIndex + 1}: ${l.chapter.title}. ${l.chapter.intro} ` : ''}${l.story} Un po’ di teoria. ${theoryText(l)}`;
   }
 
-  speak(briefing = false) {
+  /** On selection: story and theory. «Ascolta»: the whole lesson, step by step. */
+  speak(all = false) {
     const l = LESSONS.find((x) => x.id === this.selected);
-    this.app.instructor?.(briefing ? `${l.story} ${l.mission.briefing}` : this.words(l));
+    const steps = l.mission.objectives.map((o, i) => `Passo ${i + 1}: ${o.text}. ${l.steps[i]}`).join(' ');
+    this.app.instructor?.(all ? `${l.story} ${theoryText(l)} ${l.mission.briefing} ${steps}` : this.words(l));
   }
 
   render() {
@@ -70,6 +72,8 @@ export class StoryScreen {
       h('div.story-chapter', `Capitolo ${l.chapterIndex + 1} · ${l.chapter.title}`),
       l.chapter.lessons[0].id === l.id ? h('p.muted', l.chapter.intro) : null,
       h('blockquote.story-quote', h('p', `«${l.story}»`), h('cite', `— ${INSTRUCTOR}`)),
+      h('div.story-theory', h('h3', '📘 Teoria'), h('dl', l.theory.map(([term, text]) => [h('dt', term), h('dd', text)]))),
+      h('div.story-steps', h('h3', '🧭 Passo per passo'), h('ol', l.mission.objectives.map((o, i) => h('li', h('b', o.text), h('p', l.steps[i]))))),
       h('div.story-learn', h('h3', 'In questa lezione impari'), h('ul', l.learn.map((s) => h('li', s)))),
       open ? null : h('p.story-locked', `🔒 Completa prima la lezione ${frontier(r) + 1}, «${LESSONS[frontier(r)].mission.title}».`),
     );

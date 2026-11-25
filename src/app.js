@@ -152,6 +152,11 @@ export class App {
    * The instructor's voice: briefings, objectives and debriefs. Speaks on menus and
    * overlays too (where the sound effects are muted), unless sound or voice is off.
    */
+  /** In story mode, the instructor's step-by-step instructions for objective `i`. */
+  stepText(i) {
+    return (this.storyMode && lessonOf(this.mission?.id)?.steps[i]) || '';
+  }
+
   instructor(text, interrupt = true) {
     const speech = this.audio?.speech;
     if (!speech || !text || this.settings.muted || !(this.settings.volume > 0)) return;
@@ -223,7 +228,7 @@ export class App {
     else {
       const lesson = this.storyMode ? lessonOf(mission.id) : null;
       this._spokenObjective = 0;
-      this.instructor(`${lesson ? `Lezione ${lesson.index + 1}` : 'Missione'}: ${mission.title}. Primo obiettivo: ${this.runner.objectives[0]?.text || ''}.`);
+      this.instructor(`${lesson ? `Lezione ${lesson.index + 1}` : 'Missione'}: ${mission.title}. Primo obiettivo: ${this.runner.objectives[0]?.text || ''}. ${this.stepText(0)}`);
     }
     saveSettings(this.settings);
   }
@@ -520,7 +525,7 @@ export class App {
       const r = this.runner;
       if (r.status === 'running' && r.index !== this._spokenObjective) {
         this._spokenObjective = r.index;
-        this.instructor(`Bene. Prossimo obiettivo: ${r.objectives[r.index]?.text || ''}.`);
+        this.instructor(`Bene. Prossimo obiettivo: ${r.objectives[r.index]?.text || ''}. ${this.stepText(r.index)}`);
       }
       this.renderer.setMarkers(this.runner.getMarkers());
       if (this.runner.status !== 'running' && !this.debriefShown && !this._debriefTimer) {

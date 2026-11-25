@@ -695,7 +695,13 @@ ul.specs li {
 .story-quote { margin: 10px 0 14px; padding: 10px 14px; border-left: 3px solid var(--amber); background: rgba(255, 191, 63, 0.07); border-radius: 0 10px 10px 0; }
 .story-quote p { margin: 0 0 4px; font-style: italic; line-height: 1.55; }
 .story-quote cite { color: var(--amber); font-size: 13px; font-style: normal; }
-.story-learn h3 { margin: 0 0 4px; font-size: 14px; }
+.story-theory h3, .story-steps h3, .story-learn h3 { margin: 0 0 4px; font-size: 14px; }
+.story-theory dl { margin: 0 0 14px; }
+.story-theory dt { font-weight: 600; color: var(--amber); margin-top: 8px; }
+.story-theory dd { margin: 2px 0 0; line-height: 1.55; }
+.story-steps ol { margin: 0 0 14px; padding-left: 20px; }
+.story-steps li { margin-bottom: 8px; }
+.story-steps li p { margin: 2px 0 0; line-height: 1.55; color: var(--muted); }
 .story-learn ul, .debrief-learned ul { margin: 0 0 12px; padding-left: 20px; line-height: 1.5; }
 .story-locked { color: var(--warn); font-weight: 600; }
 .story-epilogue { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--amber); background: rgba(255, 191, 63, 0.08); }
