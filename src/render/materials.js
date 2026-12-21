@@ -50,11 +50,12 @@ export function markingMaterial(color) {
 
 /**
  * Building material: procedural window grid on vertical walls (glass by day, a random
- * selection of warmly lit windows at night). Works with InstancedMesh and merged meshes.
+ * selection of warmly lit windows at night). `pane` is the glazed part of each bay and floor
+ * (left, right, bottom, top as fractions). Works with InstancedMesh and merged meshes.
  */
-export function buildingMaterial({ vertexColors = false, color = 0xffffff, floor = 3.3, bay = 3.6, glass = 0.5 } = {}) {
+export function buildingMaterial({ vertexColors = false, color = 0xffffff, floor = 3.3, bay = 3.6, glass = 0.5, pane = [0.18, 0.82, 0.3, 0.85] } = {}) {
   const material = new THREE.MeshLambertMaterial({ color, vertexColors });
-  return applyAtmosphere(material, `building-${floor}-${bay}-${glass}`, (shader) => {
+  return applyAtmosphere(material, `building-${floor}-${bay}-${glass}-${pane}`, (shader) => {
     shader.uniforms.uNight = sceneryUniforms.uNight;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSceneryPos;\nvarying vec3 vSceneryNormal;')
@@ -81,11 +82,12 @@ export function buildingMaterial({ vertexColors = false, color = 0xffffff, floor
           float v = vSceneryPos.y / ${floor.toFixed(2)};
           vec2 f = fract(vec2(u, v));
           vec2 aa = fwidth(vec2(u, v));
-          float wx = smoothstep(0.18, 0.18 + aa.x, f.x) * (1.0 - smoothstep(0.82 - aa.x, 0.82, f.x));
-          float wy = smoothstep(0.3, 0.3 + aa.y, f.y) * (1.0 - smoothstep(0.85 - aa.y, 0.85, f.y));
+          float wx = smoothstep(${pane[0].toFixed(2)}, ${pane[0].toFixed(2)} + aa.x, f.x) * (1.0 - smoothstep(${pane[1].toFixed(2)} - aa.x, ${pane[1].toFixed(2)}, f.x));
+          float wy = smoothstep(${pane[2].toFixed(2)}, ${pane[2].toFixed(2)} + aa.y, f.y) * (1.0 - smoothstep(${pane[3].toFixed(2)} - aa.y, ${pane[3].toFixed(2)}, f.y));
           // Windows vanish into an average tone where they would shimmer.
-          windowMask = wx * wy * (1.0 - smoothstep(0.25, 0.6, max(aa.x, aa.y)));
-          windowLit = step(0.58, buildingHash(vec3(floor(u), floor(v), floor(dot(vSceneryPos.xz, vec2(bn.x, bn.z)) * 0.1))));
+          float blend = smoothstep(0.25, 0.6, max(aa.x, aa.y));
+          windowMask = mix(wx * wy, ${((pane[1] - pane[0]) * (pane[3] - pane[2])).toFixed(3)}, blend);
+          windowLit = mix(step(0.58, buildingHash(vec3(floor(u), floor(v), floor(dot(vSceneryPos.xz, vec2(bn.x, bn.z)) * 0.1)))), 0.42, blend);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.07, 0.09), windowMask * ${glass.toFixed(2)});
         }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>

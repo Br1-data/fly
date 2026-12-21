@@ -11,6 +11,16 @@ const PHONE = deviceClass() === 'phone';
 const BASE_RES = PHONE ? 320 : 640;
 const EXTENT = WORLD_HALF_SIZE; // metres from centre
 
+/** Text with a light halo, readable on any terrain colour. */
+function label(ctx, text, x, y, colour, halo = 'rgba(255,255,255,0.8)') {
+  ctx.strokeStyle = halo;
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = colour;
+  ctx.fillText(text, x, y);
+}
+
 export class MapOverlay {
   constructor(root, app) {
     this.app = app;
@@ -103,7 +113,8 @@ export class MapOverlay {
             else if (hgt < 1900) c = [156, 146, 136];
             else c = [236, 238, 242];
             if (T.cityFactor(n, e) > 0.15) c = [178, 168, 160];
-            const shade = 1 + ((hn - hgt) * 0.6 + (he - hgt) * 0.6) / Math.max(step * 0.08, 1);
+            // Light from the north-west: slopes facing it (lower neighbour there) are brighter.
+            const shade = 1 + ((hgt - hn) + (hgt - he)) / (step * 0.42);
             const k = Math.max(0.55, Math.min(1.35, shade));
             c = [c[0] * k, c[1] * k, c[2] * k];
           }
@@ -270,7 +281,9 @@ export class MapOverlay {
       ctx.drawImage(base, x0, y0, size, size);
     } else {
       ctx.fillStyle = '#fff';
-      ctx.fillText('Generazione mappa…', 20, 30);
+      ctx.font = '13px system-ui, Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Generazione mappa…', W / 2, H * 0.3);
     }
     // grid every 10 NM
     ctx.strokeStyle = 'rgba(255,255,255,0.08)';
@@ -293,14 +306,12 @@ export class MapOverlay {
     ctx.textAlign = 'center';
     for (const c of CITIES) {
       const [x, y] = this._toScreen(c.n, c.e);
-      ctx.fillStyle = 'rgba(40,30,30,0.75)';
-      ctx.fillText(c.name, x, y + 4);
+      label(ctx, c.name, x, y + 4, '#3a2a2a');
     }
     for (const lk of LAKES) {
       const [x, y] = this._toScreen(lk.n, lk.e);
-      ctx.fillStyle = 'rgba(220,240,255,0.8)';
-      ctx.font = 'italic 10px system-ui, sans-serif';
-      ctx.fillText(lk.name, x, y);
+      ctx.font = 'italic 11px system-ui, sans-serif';
+      label(ctx, lk.name, x, y, '#e6f4ff', 'rgba(10,40,80,0.75)');
     }
     // navaids
     for (const v of NAVAIDS) {
@@ -330,9 +341,10 @@ export class MapOverlay {
         ctx.stroke();
         if (v.type === 'VORDME') ctx.strokeRect(-9, -9, 18, 18);
       }
-      ctx.fillStyle = '#0d2a52';
-      ctx.font = '600 10px Consolas, monospace';
-      ctx.fillText(`${v.id} ${v.type === 'NDB' ? v.freq : v.freq.toFixed(2)}`, 0, 22);
+      // To the right of the symbol: below it would cover the name of the airport next to it.
+      ctx.font = '600 11px Consolas, monospace';
+      ctx.textAlign = 'left';
+      if (this.scale > 0.005) label(ctx, `${v.id} ${v.type === 'NDB' ? v.freq : v.freq.toFixed(2)}`, 14, 4, v.type === 'NDB' ? '#6d1f75' : '#0d2a52');
       ctx.restore();
     }
     // airports
@@ -356,11 +368,10 @@ export class MapOverlay {
       ctx.arc(x, y, 12, 0, Math.PI * 2);
       ctx.stroke();
       ctx.font = '700 12px system-ui, Segoe UI, sans-serif';
-      ctx.fillStyle = '#0b2240';
-      ctx.fillText(a.icao, x, y - 17);
+      label(ctx, a.icao, x, y - 17, '#0b2240');
       if (this.scale > 0.008) {
-        ctx.font = '10px system-ui, sans-serif';
-        ctx.fillText(a.name, x, y + 26);
+        ctx.font = '600 11px system-ui, sans-serif';
+        label(ctx, a.name, x, y + 26, '#0b2240');
       }
     }
     // route

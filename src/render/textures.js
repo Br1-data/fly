@@ -118,9 +118,9 @@ let cloudTexture = null;
 /** 2×2 atlas of soft cumulus puffs (white, alpha = density). */
 export function getCloudTexture() {
   if (cloudTexture) return cloudTexture;
-  const size = 256, half = 128;
-  const noise = periodicFbm(size, 8, 5, 503, 0.55);
-  const fine = periodicFbm(size, 32, 2, 811, 0.5);
+  const size = 512, half = 256;
+  const noise = periodicFbm(size, 8, 6, 503, 0.55);
+  const fine = periodicFbm(size, 32, 3, 811, 0.5);
   const data = new Uint8Array(size * size * 4);
   for (let tile = 0; tile < 4; tile++) {
     const ox = (tile % 2) * half, oy = Math.floor(tile / 2) * half;
@@ -138,14 +138,14 @@ export function getCloudTexture() {
           d += Math.exp(-q * q * 1.6) * 0.75;
         }
         const n = noise[(oy + y) * size + ox + x], f = fine[(oy + y) * size + ox + x];
-        const edge = Math.min(1, Math.max(0, (1 - Math.hypot(u, v)) * 3));
-        let density = (Math.min(d, 1.2) - 0.18 + (n - 0.5) * 0.9 + (f - 0.5) * 0.35) * edge;
-        density = Math.min(1, Math.max(0, density * 1.25));
+        const edge = Math.min(1, Math.max(0, (1 - Math.hypot(u, v)) * 1.7));
+        let density = (Math.min(d, 1.1) - 0.24 + (n - 0.5) * 1.25 + (f - 0.5) * 0.4) * edge;
+        density = Math.min(1, Math.max(0, density * 1.05));
         const i = ((oy + y) * size + ox + x) * 4;
         data[i] = data[i + 1] = data[i + 2] = 255;
         // Brightness channel: denser cores are slightly darker (self shadowing).
         data[i + 1] = (0.75 + 0.25 * (1 - density)) * 255;
-        data[i + 3] = density * density * (3 - 2 * density) * 255;
+        data[i + 3] = density * density * (3 - 2 * density) * 0.86 * 255;
       }
     }
   }

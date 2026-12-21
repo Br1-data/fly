@@ -1,7 +1,7 @@
 // Sea and lake surfaces: animated wind waves, Fresnel sky reflection, sun/moon glint and a
 // partly transparent surface so that the shallow sea bed coloured by the terrain shows through.
 import * as THREE from 'three';
-import { FOG_PARS_FRAGMENT, FOG_PARS_VERTEX, FOG_FRAGMENT, FOG_VERTEX, applyAtmosphere, fogUniforms } from './atmosphere.js';
+import { FOG_PARS_FRAGMENT, FOG_PARS_VERTEX, FOG_FRAGMENT_WATER as FOG_FRAGMENT, FOG_VERTEX, applyAtmosphere, fogUniforms } from './atmosphere.js';
 import { getWaterNormalTexture } from './textures.js';
 
 const VERTEX = /* glsl */`

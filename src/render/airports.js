@@ -16,12 +16,12 @@ const APRON = 0x8a8c88;
 /** Shared glow materials so the renderer can dim every airport light at once. */
 function lightMaterials() {
   return {
-    edge: createGlowMaterial({ worldSize: 2.6, minPx: 2.8, maxPx: 26 }),
-    approach: createGlowMaterial({ worldSize: 3.6, minPx: 3.2, maxPx: 34 }),
-    rabbit: createGlowMaterial({ worldSize: 5, minPx: 3.5, maxPx: 60, flash: true }),
-    taxi: createGlowMaterial({ worldSize: 1.4, minPx: 1.4, maxPx: 16 }),
+    edge: createGlowMaterial({ worldSize: 2.6, minPx: 4.2, maxPx: 26 }),
+    approach: createGlowMaterial({ worldSize: 3.6, minPx: 4.8, maxPx: 34 }),
+    rabbit: createGlowMaterial({ worldSize: 5, minPx: 5.5, maxPx: 60, flash: true }),
+    taxi: createGlowMaterial({ worldSize: 1.4, minPx: 2, maxPx: 16 }),
     flood: createGlowMaterial({ worldSize: 6, minPx: 2.4, maxPx: 70 }),
-    papi: createGlowMaterial({ worldSize: 3.2, minPx: 3, maxPx: 40 }),
+    papi: createGlowMaterial({ worldSize: 3.2, minPx: 4.5, maxPx: 40 }),
   };
 }
 
@@ -36,7 +36,7 @@ export function buildAirports(scene) {
     const key = `${kind}:${color}`;
     if (!materials.has(key)) {
       materials.set(key, kind === 'paint' ? markingMaterial(color) : kind === 'paved' ? pavedMaterial(color, color === APRON ? 'concrete' : 'asphalt') : kind === 'building'
-        ? buildingMaterial({ color, floor: 4.2, bay: 3.2, glass: 0.75 })
+        ? buildingMaterial({ color, floor: 4.2, bay: 6.4, glass: 0.85, pane: [0.03, 0.97, 0.16, 0.9] })
         : applyAtmosphere(new THREE.MeshLambertMaterial({ color }), 'airport-solid'));
     }
     return materials.get(key);
@@ -281,7 +281,7 @@ export function buildCities(scene) {
   roofGeometry.translate(0, 0.5, 0);
   const material = buildingMaterial({ color: 0xffffff, floor: 3.1, bay: 3.4, glass: 0.6 });
   const roofMaterial = applyAtmosphere(new THREE.MeshLambertMaterial({ color: 0xffffff }), 'roofs');
-  const lightMaterial = createGlowMaterial({ worldSize: 8, minPx: 2.2, maxPx: 28, coreWhite: 0.25 });
+  const lightMaterial = createGlowMaterial({ worldSize: 8, minPx: 3, maxPx: 28, coreWhite: 0.25 });
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
   const lights = [];
