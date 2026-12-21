@@ -139,10 +139,18 @@ export class App {
 
   _resize() {
     this._needsRender = true;
+    this._placeMenuAircraft();
     const w = window.innerWidth,
       hgt = window.innerHeight;
     this.renderer?.resize(w, hgt);
     this.cockpit?.resize(w, hgt);
+  }
+
+  /** Centres the demo flight in the free part of the screen beside a left-hand menu panel. */
+  _placeMenuAircraft() {
+    const panel = this.state === 'menu' && this.roots.screens.querySelector('.menu-panel')?.getBoundingClientRect();
+    const free = panel ? window.innerWidth - panel.right : 0;
+    this.renderer?.setSideShift(free > window.innerWidth * 0.35 ? panel.right / 2 : 0);
   }
 
   // ------------------------------------------------------------------ screens
@@ -174,6 +182,7 @@ export class App {
         quit: window.desktop?.quit ? () => window.desktop.quit() : null,
       }),
     );
+    this._placeMenuAircraft();
   }
 
   showFreeFlight() {
@@ -221,6 +230,7 @@ export class App {
     this._showScreen(null);
     this.state = 'loading';
     document.body.dataset.state = 'loading';
+    this._placeMenuAircraft();
     this.input.setEnabled(false);
     this.audio.setMuted(true);
     const def = getAircraft(opts.aircraft);

@@ -31,8 +31,11 @@ void main() {
   gl_Position = projectionMatrix * mvPosition;
   float tile = aParams.z;
   vUv = (uv + vec2(mod(tile, 2.0), floor(tile / 2.0))) * 0.5;
-  float sunSide = dot(aOffset, uLightDir) * 0.5 + 0.5;
-  vShade = clamp(aParams.y * 0.62 + sunSide * 0.5, 0.0, 1.0);
+  // Shade by the position inside the whole cloud, not per puff: neighbouring puffs then take
+  // the same light where they overlap and their discs melt into one volume.
+  vec3 across = (vec4(corner, 0.0, 0.0) * viewMatrix).xyz * 2.0;
+  float sunSide = dot(aOffset * 0.6 + across * 0.55, uLightDir) * 0.5 + 0.5;
+  vShade = (aParams.y + across.y * 0.3) * 0.62 + sunSide * 0.5;
   float dist = length(mvCenter.xyz);
   vAlpha = smoothstep(size * 0.2, size * 1.2, dist);
   vSunFacing = pow(max(dot(normalize(world.xyz - cameraPosition), uLightDir), 0.0), 5.0);
@@ -59,7 +62,7 @@ void main() {
   vec4 t = texture2D(uMap, vUv);
   float a = t.a * vAlpha * uOpacity;
   if (a < 0.004) discard;
-  float shade = vShade;
+  float shade = clamp(vShade, 0.0, 1.0);
   #ifdef CLOUD_HQ
     // Treat the puff density as a height field: its gradient gives a per-pixel normal, so
     // every puff is lit from the sun's side and shaded on the far side like a solid volume.
@@ -67,13 +70,13 @@ void main() {
     float ax = texture2D(uMap, vUv + vec2(o, 0.0)).a - texture2D(uMap, vUv - vec2(o, 0.0)).a;
     float ay = texture2D(uMap, vUv + vec2(0.0, o)).a - texture2D(uMap, vUv - vec2(0.0, o)).a;
     vec2 g = vec2(vRot.x * ax - vRot.y * ay, vRot.y * ax + vRot.x * ay);
-    vec3 n = normalize(vec3(-g * 2.2, 0.35 + t.a));
+    vec3 n = normalize(vec3(-g * 1.1, 0.35 + t.a));
     float lambert = clamp(dot(n, vLightView) * 0.5 + 0.5, 0.0, 1.0);
-    shade = clamp(vShade * 0.6 + lambert * 0.5, 0.0, 1.0);
+    shade = clamp(vShade * 0.75 + lambert * 0.32, 0.0, 1.0);
   #endif
   vec3 col = mix(uShadow, uLit, shade * t.g);
   col += uSilver * vSunFacing * 0.18;
-  col += uSilver * vSunFacing * (1.0 - t.a) * 1.6;
+  col += uSilver * vSunFacing * (1.0 - t.a) * 0.4;
   gl_FragColor = vec4(col, a);
   #include <colorspace_fragment>
   ${FOG_FRAGMENT}
@@ -118,7 +121,7 @@ export class CloudLayer {
   constructor(scene, maxClusters = 180) {
     this.scene = scene;
     this.maxClusters = maxClusters;
-    this.maxPuffs = 16 * 260;
+    this.maxPuffs = 20 * 260;
     const base = new THREE.PlaneGeometry(1, 1);
     const geometry = new THREE.InstancedBufferGeometry();
     geometry.index = base.index;
@@ -216,7 +219,7 @@ export class CloudLayer {
           const px = (ix + hash2(seed, 1)) * CELL, pz = (iz + hash2(seed, 2)) * CELL;
           const radius = stratus ? 1400 + hash2(seed, 3) * 1300 : 320 + hash2(seed, 3) * 820;
           const height = stratus ? 90 + hash2(seed, 4) * 160 : thick * (0.35 + hash2(seed, 4) * 0.6) * Math.min(1, radius / 700);
-          const puffs = stratus ? 9 : Math.round(7 + radius / 110);
+          const puffs = stratus ? 9 : Math.round(9 + radius / 85);
           clusters++;
           for (let j = 0; j < puffs && count < this.maxPuffs; j++) {
             const a = hash2(seed, 10 + j) * Math.PI * 2;

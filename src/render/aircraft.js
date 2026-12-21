@@ -235,7 +235,8 @@ export function createAircraft(def) {
       hub.position.copy(tyre.position);
       gear.add(hub);
     }
-    const top = new THREE.Vector3(def.id === 'trainer' && leg.name !== 'nose' ? Math.sign(p.x) * 0.35 : p.x, def.id === 'trainer' ? -0.45 : p.y * 0.35, p.z);
+    // Helicopter legs reach inwards to the cabin; aeroplane legs go up into the wing.
+    const top = def.rotor ? new THREE.Vector3(p.x * 0.45, -0.15, p.z) : new THREE.Vector3(def.id === 'trainer' && leg.name !== 'nose' ? Math.sign(p.x) * 0.35 : p.x, def.id === 'trainer' ? -0.45 : p.y * 0.35, p.z);
     rod(gear, top, new THREE.Vector3(p.x, p.y, p.z), Math.max(0.035, leg.radius * 0.16), def.id === 'trainer' && leg.name !== 'nose' ? mats.white : mats.metal);
     if (fixedGear && leg.name !== 'nose' && leg.name !== 'tail') {
       // Wheel fairings.

@@ -30,7 +30,7 @@ void main() {
   float px = uWorldSize * uPixelScale / dist;
   float minPx = uMinPx * uPixelRatio;
   // Lights smaller than the minimum keep a fixed size but get dimmer, like real distant lamps.
-  vBoost = clamp(px / minPx, 0.6, 1.0);
+  vBoost = clamp(px / minPx, 0.8, 1.0);
   if (uFlash > 0.5) {
     // Sequenced flashers ("rabbit") run towards the runway twice per second.
     float f = fract(uTime * 2.0 - aPhase);

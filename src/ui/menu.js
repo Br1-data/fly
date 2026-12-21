@@ -1,5 +1,7 @@
 // Main menu and credits.
 import { h, button } from './dom.js';
+import { AIRCRAFT_LIST } from '../sim/aircraft/index.js';
+import { AIRPORTS } from '../world/world-data.js';
 
 export class MainMenu {
   constructor(app, actions) {
@@ -15,14 +17,14 @@ export class MainMenu {
         h(
           'nav.menu-list',
           item('🛫', 'Volo libero', 'Scegli aereo, aeroporto, orario e meteo', actions.freeflight, 'primary'),
-          item('🎯', 'Missioni', '13 missioni con briefing e punteggio', actions.missions),
+          item('🎯', 'Missioni', `${app.deps.MISSIONS.length} missioni con briefing e punteggio`, actions.missions),
           item('🕹', 'Comandi', 'Tastiera, joystick e gamepad', actions.controls),
           item('?', 'Aiuto e glossario', 'Guida di volo, tutti i comandi e termini · F12', actions.help),
           item('⚙', 'Impostazioni', 'Grafica, audio e realismo', actions.settings),
           item('ℹ', 'Riconoscimenti', 'Informazioni sul simulatore', actions.credits),
           item('⏻', 'Esci', 'Chiudi il simulatore', actions.quit),
         ),
-        h('div.menu-footer', 'v1.0 · Regione Aquilana · 6 aeroporti · 3 velivoli'),
+        h('div.menu-footer', `v1.0 · Regione Aquilana · ${AIRPORTS.length} aeroporti · ${AIRCRAFT_LIST.length} velivoli`),
       ),
     );
   }

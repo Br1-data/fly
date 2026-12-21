@@ -170,7 +170,8 @@ export class FlightHud {
       c.ias.textContent = num(fm.iasKt);
       c.gs.textContent = num(fm.gsKt);
       c.alt.textContent = num(sim.instruments.alt);
-      c.vs.textContent = (fm.vs >= 0 ? '+' : '') + num(Math.round(fm.vs / FPM / 10) * 10);
+      const vs = Math.round(fm.vs / FPM / 10) * 10 || 0; // no "-0"
+      c.vs.textContent = (vs > 0 ? '+' : '') + num(vs);
       c.hdg.textContent = pad3(fm.heading) + '°';
       const e0 = fm.engines[0];
       const thrLabel = c.thr.previousSibling;

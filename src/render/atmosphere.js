@@ -86,6 +86,8 @@ const fogFragment = (colour) => /* glsl */`
 #endif
 `;
 export const FOG_FRAGMENT = fogFragment('gl_FragColor.rgb * atmoCloudShade(vFogWorld)');
+/** Water mostly mirrors the sky, so a cloud shadow only dulls it instead of blackening it. */
+export const FOG_FRAGMENT_WATER = fogFragment('gl_FragColor.rgb * mix(1.0, atmoCloudShade(vFogWorld), 0.35)');
 /** For the clouds themselves, which must not receive their own shadows. */
 export const FOG_FRAGMENT_UNSHADED = fogFragment('gl_FragColor.rgb');
 
@@ -122,8 +124,8 @@ export function sunDirection(hour, out = new THREE.Vector3()) {
 
 // Sky colours keyed on the sine of the sun elevation (sRGB hex, interpolated in linear space).
 const SKY_KEYS = [
-  { s: -0.35, zenith: 0x020408, horizon: 0x070b15, sunward: 0x070b15, light: 0x8ea4d8 },
-  { s: -0.16, zenith: 0x040916, horizon: 0x0e1529, sunward: 0x161c36, light: 0x8ea4d8 },
+  { s: -0.35, zenith: 0x050a16, horizon: 0x111b30, sunward: 0x111b30, light: 0x8ea4d8 },
+  { s: -0.16, zenith: 0x07102a, horizon: 0x172240, sunward: 0x1d2646, light: 0x8ea4d8 },
   { s: -0.07, zenith: 0x0c1734, horizon: 0x283050, sunward: 0x5e4058, light: 0xff6a3a },
   { s: -0.01, zenith: 0x1a2d5a, horizon: 0x67607c, sunward: 0xe27a48, light: 0xff7b3c },
   { s: 0.05, zenith: 0x2a4c86, horizon: 0x9ca2b2, sunward: 0xf3a86a, light: 0xffa765 },
@@ -294,9 +296,10 @@ export class Sky {
 
   /**
    * @param {number} hour local time of day
-   * @param {object} o overcast 0..1 (cloud deck above the camera), time (s), pixelRatio
+   * @param {object} o overcast 0..1 (cloud deck above the camera), gloom 0..1 (rain darkening the
+   * deck), time (s), pixelRatio
    */
-  update(hour, { overcast = 0, haze = 0, inCloud = 0, time = 0, pixelRatio = 1 } = {}) {
+  update(hour, { overcast = 0, haze = 0, inCloud = 0, gloom = 0, time = 0, pixelRatio = 1 } = {}) {
     sunDirection(hour, this.sunDir);
     sunDirection(hour + 12.8, this.moonDir);
     const s = this.sunDir.y;
@@ -308,7 +311,7 @@ export class Sky {
     this.night = 1 - smoothstep(-0.16, -0.02, s);
     // An overcast deck turns the sky into a flat grey whose brightness follows the daylight.
     if (overcast > 0) {
-      const level = 0.035 + this.daylight * 0.42;
+      const level = (0.035 + this.daylight * 0.42) * (1 - 0.45 * gloom);
       this._grey.setRGB(level * 0.95, level, level * 1.04);
       this.zenith.lerp(this._grey.clone().multiplyScalar(0.8), overcast);
       this.horizon.lerp(this._grey, overcast);
@@ -316,7 +319,7 @@ export class Sky {
     }
     // Inside cloud or thick mist the whole sky fades into the fog colour.
     if (inCloud > 0) {
-      const level = 0.05 + this.daylight * 0.62;
+      const level = (0.05 + this.daylight * 0.62) * (1 - 0.55 * gloom);
       this._grey.setRGB(level * 0.97, level, level * 1.03);
       this.horizon.lerp(this._grey, inCloud * 0.9);
       haze = Math.max(haze, inCloud);
@@ -350,7 +353,7 @@ export class Sky {
     } else {
       this.lightDir.copy(this.moonDir);
       this.lightColor.setRGB(0.5, 0.6, 0.95);
-      this.lightIntensity = 0.13 * this.night * smoothstep(0.02, 0.25, this.moonDir.y) * (1 - overcast * 0.85);
+      this.lightIntensity = 0.6 * this.night * smoothstep(0.02, 0.25, this.moonDir.y) * (1 - overcast * 0.85);
     }
   }
 

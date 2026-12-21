@@ -62,7 +62,7 @@ vec3 terrainTex(sampler2D t, vec2 a, vec2 b) {
   vec3 mean = max(textureLod(t, vec2(0.5), 12.0).rgb, vec3(0.03));
   vec2 rb = vec2(0.8 * b.x - 0.6 * b.y, 0.6 * b.x + 0.8 * b.y);
   #ifdef TERRAIN_HQ
-    float wa = mix(0.62, 0.1, terrainFar);
+    float wa = mix(0.62, 0.0, terrainFar);
     // Two unrelated placements of the coarse scale, swapped by a noise mask, hide its repetition.
     vec3 coarse = mix(texture2D(t, rb).rgb, texture2D(t, vec2(-0.28 * b.x - 0.96 * b.y, 0.96 * b.x - 0.28 * b.y) * 0.77 + 0.37).rgb, terrainBlend);
     return (texture2D(t, a).rgb * wa + coarse * (1.0 - wa)) / mean;
@@ -144,13 +144,24 @@ const TERRAIN_FRAGMENT = /* glsl */`
   // Canopy: broadleaf green turning to dark pine with altitude, mottled by the crown noise.
   vec3 canopy = mix(vec3(0.027, 0.068, 0.021), vec3(0.019, 0.05, 0.025), smoothstep(700.0, 900.0, vTerrainPos.y));
   base = mix(base, canopy * (0.84 + 0.32 * d3.a) * (0.55 + 0.85 * d2.b), forest * 0.92);
+  // Beach and sea bed by the height of each pixel: per-vertex colours are 90 m apart and drew
+  // a scalloped shoreline. (Lake beds lie above sea level and keep their vertex colours.)
+  if (vTerrainPos.y < 5.5) {
+    float shoreNoise = d2.g - 0.5;
+    base = mix(base, vec3(0.686, 0.584, 0.332), (1.0 - smoothstep(1.2, 4.5, vTerrainPos.y + shoreNoise * 2.0)) * (1.0 - vCover.x));
+    float depth = max(0.0, -vTerrainPos.y) * (1.0 + shoreNoise * 0.7);
+    vec3 bed = mix(vec3(0.694, 0.624, 0.366), vec3(0.144, 0.356, 0.309), smoothstep(0.4, 7.0, depth));
+    bed = mix(bed, vec3(0.0037, 0.042, 0.069), smoothstep(7.0, 32.0, depth));
+    base = mix(base, bed, smoothstep(0.4, -0.4, vTerrainPos.y));
+  }
   // Close range: material textures and relief normals by land cover.
   float camDist = length(vTerrainPos - cameraPosition);
   vec3 tn = normalize(vTerrainNormal);
   float wRock = vCover.x, wSnow = vCover.y, wSand = vCover.z;
   vec2 relief = (texture2D(tRockNormal, wp / 610.0).xy * 2.0 - 1.0) * (0.28 * wRock + 0.08);
   if (camDist < 4500.0) {
-    terrainFar = smoothstep(120.0, 800.0, camDist);
+    // The fine scale repeats every few metres: gone before the eye can take in many tiles.
+    terrainFar = smoothstep(15.0, 130.0, camDist);
     terrainBlend = smoothstep(0.4, 0.6, d2.g);
     // Soft covers fade out early (their tiling would show); rock keeps its texture further.
     float nearFade = 1.0 - smoothstep(450.0, 1500.0, camDist);
@@ -161,7 +172,7 @@ const TERRAIN_FRAGMENT = /* glsl */`
     // Every cover keeps its full weight; a faded or skipped texture contributes neutral 1.
     vec3 detail = one * (wGrass + forest + wField + wSand + wSnow + wRock);
     if (nearFade > 0.0) {
-      if (wGrass > 0.02) detail += wGrass * nearFade * (terrainTex(tGrass, wp / 5.3, wp / 61.0) - one);
+      if (wGrass > 0.02) detail += wGrass * (1.0 - smoothstep(150.0, 750.0, camDist)) * (terrainTex(tGrass, wp / 5.3, wp / 61.0) - one);
       if (forest > 0.02) detail += forest * nearFade * (terrainTex(tForest, wp / 41.0, wp / 157.0) - one);
       if (wField > 0.02) {
         // Furrows follow the field grid; a single scale avoids crossed rows and moiré.
@@ -191,7 +202,8 @@ const TERRAIN_FRAGMENT = /* glsl */`
   #endif
   terrainNormalWorld = normalize(tn + vec3(relief.x, 0.0, -relief.y));
   base *= 0.9 + 0.2 * d1.r;
-  diffuseColor.rgb = base;
+  // Moonlight is too faint for colour vision: the land turns to blue-grey tones at night.
+  diffuseColor.rgb = mix(base, dot(base, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.92, 1.0, 1.12), 0.7 * uNight);
   // Towns glow orange at night: street lighting scattered on the ground.
   terrainCityGlow = vec3(1.0, 0.55, 0.22) * vTerrain.w * uNight * (0.25 + 0.75 * smoothstep(0.35, 0.8, d1.b + d2.g * 0.5)) * 0.16;
 }

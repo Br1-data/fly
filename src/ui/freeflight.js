@@ -60,7 +60,7 @@ export class FreeFlightScreen {
 
   renderAircraft() {
     const col = clear(this.acCol);
-    col.appendChild(h('h2', `Velivolo · ${AIRCRAFT_LIST.length} aerei`));
+    col.appendChild(h('h2', `Velivoli · ${AIRCRAFT_LIST.length}`));
     col.appendChild(h('div.field.ac-filter', segmented(ROLES, this.state.role, (v) => {
       this.state.role = v;
       this.renderAircraft();

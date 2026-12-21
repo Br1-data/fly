@@ -108,6 +108,7 @@ export class SceneRenderer {
     this.yaw = 0;
     this.tilt = 0;
     this.zoomFactor = 1;
+    this.sideShift = 0;
     this.markerKey = '';
     this.markers = new THREE.Group();
     this.scene.add(this.markers);
@@ -250,7 +251,7 @@ export class SceneRenderer {
 
   updateProjection() {
     this.camera.fov = (this.def?.camera.fov || 72) / (this.view === 'cockpit' ? this.zoomFactor : 1);
-    this.camera.setViewOffset(this.width, this.height, 0, this.view === 'cockpit' ? this.height * this.panelFraction / 2 : 0, this.width, this.height);
+    this.camera.setViewOffset(this.width, this.height, -this.sideShift, this.view === 'cockpit' ? this.height * this.panelFraction / 2 : 0, this.width, this.height);
     this.camera.updateProjectionMatrix();
   }
 
@@ -258,6 +259,13 @@ export class SceneRenderer {
     const f = clamp(fraction, 0, 0.75);
     if (f === this.panelFraction) return;
     this.panelFraction = f;
+    this.updateProjection();
+  }
+
+  /** Moves the picture centre to the right (CSS px), e.g. to clear a panel on the left. */
+  setSideShift(px) {
+    if (px === this.sideShift) return;
+    this.sideShift = px;
     this.updateProjection();
   }
 
@@ -311,7 +319,8 @@ export class SceneRenderer {
     this.def = def;
     this.aircraft = createAircraft(def);
     this.aircraft.traverse((object) => {
-      if (object.isMesh) object.castShadow = true;
+      // Blurred propeller and rotor discs are translucent: they must not cast a solid shadow.
+      if (object.isMesh) object.castShadow = !object.material.transparent;
     });
     this.hiddenAircraft = null;
     this.shadowExtent = Math.max(def.wing.span, 12) * 0.62 + 2;
@@ -582,7 +591,7 @@ export class SceneRenderer {
     const overcast = this.overcastAt(sim, camera.position.y);
     const mist = 1 - smoothstep(1500, 9000, visibility);
     const sky = this.sky;
-    sky.update(sim.timeOfDay, { overcast, haze: mist, inCloud: cloudDensity, time: this.elapsed, pixelRatio: this.webgl.getPixelRatio() });
+    sky.update(sim.timeOfDay, { overcast, haze: mist, inCloud: cloudDensity, gloom: clamp(sim.atm.precip, 0, 1), time: this.elapsed, pixelRatio: this.webgl.getPixelRatio() });
     sky.follow(camera);
     const daylight = sky.daylight;
     this.scene.background.copy(sky.horizon);
@@ -598,9 +607,9 @@ export class SceneRenderer {
     const ambient = this.ambient.copy(sky.zenith).lerp(sky.horizon, 0.65);
     const lum = ambient.r * 0.2126 + ambient.g * 0.7152 + ambient.b * 0.0722;
     ambient.lerp(this._tmpColor.setRGB(lum, lum, lum), 0.4).multiplyScalar(2.3);
-    ambient.r = Math.max(ambient.r, 0.01);
-    ambient.g = Math.max(ambient.g, 0.014);
-    ambient.b = Math.max(ambient.b, 0.03);
+    ambient.r = Math.max(ambient.r, 0.02);
+    ambient.g = Math.max(ambient.g, 0.028);
+    ambient.b = Math.max(ambient.b, 0.055);
     this.hemi.color.copy(ambient);
     this.hemi.groundColor.setRGB(0.36, 0.32, 0.22).multiplyScalar(0.15 + lum * 1.6);
     this.hemi.intensity = 1.55;
